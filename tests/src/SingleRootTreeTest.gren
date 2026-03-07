@@ -36,6 +36,7 @@ suite : Test
 suite =
     describe "SingleRootTree"
         [ newTests
+        , getRootChildrenTests
         , getRootTests
         , getRootIdTests
         , appendRootChildTests
@@ -455,4 +456,35 @@ insertTests =
                 in
                 SRT.getNode r1.id r1.tree
                     |> Expect.equal (Just "child")
+        ]
+
+-- getRootChildren
+
+getRootChildrenTests : Test
+getRootChildrenTests =
+    describe "getRootChildren"
+        [ test "returns empty for a new tree" <|
+            \{} ->
+                SRT.new "root"
+                    |> SRT.getRootChildren
+                    |> Expect.equal []
+
+        , test "returns children after appending" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                SRT.getRootChildren s.tree
+                    |> Expect.equal [ s.childAId, s.childBId ]
+
+        , test "reflects setRootChildren" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                SRT.setRootChildren [ s.childBId ] s.tree
+                    |> SRT.getRootChildren
+                    |> Expect.equal [ s.childBId ]
         ]
