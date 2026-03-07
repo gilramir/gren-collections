@@ -1,0 +1,16 @@
+module Main exposing (main)
+
+import Expect
+import Test exposing (describe, test)
+import Test.Runner.Node exposing (Program, run)
+
+import SingleRootTreeTest
+import TreeTest
+
+main : Program
+main =
+    run <|
+        describe "All Tests"
+            [ TreeTest.suite
+            , SingleRootTreeTest.suite
+            ]

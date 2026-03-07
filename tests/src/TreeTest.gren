@@ -1,0 +1,874 @@
+module TreeTest exposing (suite)
+
+import Test exposing (Test, describe, test)
+import Expect
+import Array
+import Tree
+
+
+-- Helper: build a tree with structure:
+--     root(0) -> childA(1) -> grandchild(3)
+--             -> childB(2)
+sampleTree : { rootId : Int, childAId : Int, childBId : Int, grandchildId : Int, tree : Tree.Tree String }
+sampleTree =
+    let
+        r0 =
+            Tree.insert "root" Tree.empty
+
+        r1 =
+            Tree.insert "childA" r0.tree
+
+        r2 =
+            Tree.insert "childB" r1.tree
+
+        r3 =
+            Tree.insert "grandchild" r2.tree
+
+        tree =
+            r3.tree
+                |> Tree.appendChild r0.id r1.id
+                |> Tree.appendChild r0.id r2.id
+                |> Tree.appendChild r1.id r3.id
+    in
+    { rootId = r0.id
+    , childAId = r1.id
+    , childBId = r2.id
+    , grandchildId = r3.id
+    , tree = tree
+    }
+
+
+suite : Test
+suite =
+    describe "Tree"
+        [ emptyTests
+        , insertTests
+        , removeTests
+        , removeRecursiveTests
+        , getTests
+        , getNodeTests
+        , childrenTests
+        , parentTests
+        , appendChildTests
+        , setChildrenTests
+        , updateNodeTests
+        , mapTests
+        , foldlTests
+        , rootsTests
+        , descendantsTests
+        , depthFirstTests
+        , toArrayTests
+        , idsTests
+        , memberTests
+        , nodeCountTests
+        ]
+
+
+
+-- empty
+
+
+emptyTests : Test
+emptyTests =
+    describe "empty"
+        [ test "has zero nodes" <|
+            \{} ->
+                Tree.empty
+                    |> Tree.nodeCount
+                    |> Expect.equal 0
+
+        , test "has no ids" <|
+            \{} ->
+                Tree.empty
+                    |> Tree.ids
+                    |> Expect.equal []
+
+        , test "has no roots" <|
+            \{} ->
+                Tree.empty
+                    |> Tree.roots
+                    |> Expect.equal []
+        ]
+
+
+
+-- insert
+
+
+insertTests : Test
+insertTests =
+    describe "insert"
+        [ test "first insert gets id 0" <|
+            \{} ->
+                Tree.insert "a" Tree.empty
+                    |> .id
+                    |> Expect.equal 0
+
+        , test "second insert gets id 1" <|
+            \{} ->
+                let
+                    r1 =
+                        Tree.insert "a" Tree.empty
+                in
+                Tree.insert "b" r1.tree
+                    |> .id
+                    |> Expect.equal 1
+
+        , test "insert increases node count" <|
+            \{} ->
+                Tree.insert "a" Tree.empty
+                    |> .tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 1
+
+        , test "inserted node starts with no children" <|
+            \{} ->
+                let
+                    result =
+                        Tree.insert "a" Tree.empty
+                in
+                Tree.children result.id result.tree
+                    |> Expect.equal []
+        ]
+
+
+
+-- remove
+
+
+removeTests : Test
+removeTests =
+    describe "remove"
+        [ test "removes the node from the tree" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.remove s.childBId s.tree
+                    |> Tree.member s.childBId
+                    |> Expect.equal False
+
+        , test "decrements node count" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.remove s.childBId s.tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 3
+
+        , test "scrubs removed id from parent children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.remove s.childBId s.tree
+                    |> Tree.children s.rootId
+                    |> Expect.equal (Array.singleton s.childAId)
+
+        , test "does not remove the node's own children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.remove s.childAId s.tree
+                    |> Tree.member s.grandchildId
+                    |> Expect.equal True
+
+        , test "removing nonexistent id is a no-op" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.remove 999 s.tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 4
+        ]
+
+
+
+-- removeRecursive
+
+
+removeRecursiveTests : Test
+removeRecursiveTests =
+    describe "removeRecursive"
+        [ test "removes the node itself" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.removeRecursive s.childAId s.tree
+                    |> Tree.member s.childAId
+                    |> Expect.equal False
+
+        , test "removes all descendants" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.removeRecursive s.childAId s.tree
+                    |> Tree.member s.grandchildId
+                    |> Expect.equal False
+
+        , test "scrubs removed id from parent children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.removeRecursive s.childAId s.tree
+                    |> Tree.children s.rootId
+                    |> Expect.equal (Array.singleton s.childBId)
+
+        , test "leaves unrelated nodes intact" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.removeRecursive s.childAId s.tree
+                    |> Tree.member s.childBId
+                    |> Expect.equal True
+
+        , test "correct node count after recursive removal" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.removeRecursive s.childAId s.tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 2
+        ]
+
+
+
+-- get
+
+
+getTests : Test
+getTests =
+    describe "get"
+        [ test "returns value and children for existing node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.get s.rootId s.tree
+                    |> Expect.equal
+                        (Just
+                            { value = "root"
+                            , children = [ s.childAId, s.childBId ]
+                            }
+                        )
+
+        , test "returns Nothing for nonexistent id" <|
+            \{} ->
+                Tree.get 999 Tree.empty
+                    |> Expect.equal Nothing
+        ]
+
+
+
+-- getNode
+
+
+getNodeTests : Test
+getNodeTests =
+    describe "getNode"
+        [ test "returns just the value" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.getNode s.childAId s.tree
+                    |> Expect.equal (Just "childA")
+
+        , test "returns Nothing for nonexistent id" <|
+            \{} ->
+                Tree.getNode 999 Tree.empty
+                    |> Expect.equal Nothing
+        ]
+
+
+
+-- children
+
+
+childrenTests : Test
+childrenTests =
+    describe "children"
+        [ test "returns children ids for a node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.children s.rootId s.tree
+                    |> Expect.equal [ s.childAId, s.childBId ]
+
+        , test "returns empty array for leaf node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.children s.childBId s.tree
+                    |> Expect.equal []
+
+        , test "returns empty array for nonexistent id" <|
+            \{} ->
+                Tree.children 999 Tree.empty
+                    |> Expect.equal []
+        ]
+
+
+
+-- parent
+
+
+parentTests : Test
+parentTests =
+    describe "parent"
+        [ test "returns parent id for a child" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.parent s.childAId s.tree
+                    |> Expect.equal (Just s.rootId)
+
+        , test "returns parent for a grandchild" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.parent s.grandchildId s.tree
+                    |> Expect.equal (Just s.childAId)
+
+        , test "returns Nothing for root" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.parent s.rootId s.tree
+                    |> Expect.equal Nothing
+
+        , test "returns Nothing for nonexistent id" <|
+            \{} ->
+                Tree.parent 999 Tree.empty
+                    |> Expect.equal Nothing
+        ]
+
+
+
+-- appendChild
+
+
+appendChildTests : Test
+appendChildTests =
+    describe "appendChild"
+        [ test "adds child id to parent's children" <|
+            \{} ->
+                let
+                    r1 =
+                        Tree.insert "parent" Tree.empty
+
+                    r2 =
+                        Tree.insert "child" r1.tree
+
+                    tree =
+                        Tree.appendChild r1.id r2.id r2.tree
+                in
+                Tree.children r1.id tree
+                    |> Expect.equal (Array.singleton r2.id)
+
+        , test "appends to end of existing children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    r4 =
+                        Tree.insert "childC" s.tree
+
+                    tree =
+                        Tree.appendChild s.rootId r4.id r4.tree
+                in
+                Tree.children s.rootId tree
+                    |> Expect.equal [ s.childAId, s.childBId, r4.id ]
+
+        , test "no-op when parent does not exist" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.appendChild 999 s.childAId s.tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 4
+        ]
+
+
+
+-- setChildren
+
+
+setChildrenTests : Test
+setChildrenTests =
+    describe "setChildren"
+        [ test "replaces the children array" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.setChildren s.rootId (Array.singleton s.childBId) s.tree
+                    |> Tree.children s.rootId
+                    |> Expect.equal (Array.singleton s.childBId)
+
+        , test "can set children to empty" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.setChildren s.rootId [] s.tree
+                    |> Tree.children s.rootId
+                    |> Expect.equal []
+
+        , test "no-op when node does not exist" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.setChildren 999 (Array.singleton 0) s.tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 4
+        ]
+
+
+
+-- updateNode
+
+
+updateNodeTests : Test
+updateNodeTests =
+    describe "updateNode"
+        [ test "transforms the node value" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.updateNode s.rootId String.toUpper s.tree
+                    |> Tree.getNode s.rootId
+                    |> Expect.equal (Just "ROOT")
+
+        , test "does not affect other nodes" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.updateNode s.rootId String.toUpper s.tree
+                    |> Tree.getNode s.childAId
+                    |> Expect.equal (Just "childA")
+
+        , test "preserves children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.updateNode s.rootId String.toUpper s.tree
+                    |> Tree.children s.rootId
+                    |> Expect.equal [ s.childAId, s.childBId ]
+
+        , test "no-op when node does not exist" <|
+            \{} ->
+                Tree.updateNode 999 String.toUpper Tree.empty
+                    |> Tree.nodeCount
+                    |> Expect.equal 0
+        ]
+
+
+
+-- map
+
+
+mapTests : Test
+mapTests =
+    describe "map"
+        [ test "transforms all node values" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    mapped =
+                        Tree.map String.toUpper s.tree
+                in
+                Tree.getNode s.rootId mapped
+                    |> Expect.equal (Just "ROOT")
+
+        , test "transforms leaf values too" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    mapped =
+                        Tree.map String.toUpper s.tree
+                in
+                Tree.getNode s.grandchildId mapped
+                    |> Expect.equal (Just "GRANDCHILD")
+
+        , test "preserves tree structure" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    mapped =
+                        Tree.map String.toUpper s.tree
+                in
+                Tree.children s.rootId mapped
+                    |> Expect.equal [ s.childAId, s.childBId ]
+
+        , test "preserves node count" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    mapped =
+                        Tree.map String.toUpper s.tree
+                in
+                Tree.nodeCount mapped
+                    |> Expect.equal 4
+        ]
+
+
+
+-- foldl
+
+
+foldlTests : Test
+foldlTests =
+    describe "foldl"
+        [ test "collects all values" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    values =
+                        Tree.foldl
+                            (\_ value _ acc -> Array.pushLast value acc)
+                            []
+                            s.tree
+                in
+                Array.length values
+                    |> Expect.equal 4
+
+        , test "accumulates with all arguments" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    totalChildren =
+                        Tree.foldl
+                            (\_ _ childIds acc -> acc + Array.length childIds)
+                            0
+                            s.tree
+                in
+                -- root has 2, childA has 1, childB has 0, grandchild has 0
+                totalChildren
+                    |> Expect.equal 3
+
+        , test "fold over empty tree returns init" <|
+            \{} ->
+                Tree.foldl
+                    (\_ _ _ acc -> acc + 1)
+                    0
+                    Tree.empty
+                    |> Expect.equal 0
+        ]
+
+
+
+-- roots
+
+
+rootsTests : Test
+rootsTests =
+    describe "roots"
+        [ test "single root tree returns one root" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.roots s.tree
+                    |> Expect.equal (Array.singleton s.rootId)
+
+        , test "multiple roots when nodes are unconnected" <|
+            \{} ->
+                let
+                    r1 =
+                        Tree.insert "a" Tree.empty
+
+                    r2 =
+                        Tree.insert "b" r1.tree
+                in
+                Tree.roots r2.tree
+                    |> Array.length
+                    |> Expect.equal 2
+
+        , test "empty tree has no roots" <|
+            \{} ->
+                Tree.roots Tree.empty
+                    |> Expect.equal []
+        ]
+
+
+
+-- descendants
+
+
+descendantsTests : Test
+descendantsTests =
+    describe "descendants"
+        [ test "root has all other nodes as descendants" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.descendants s.rootId s.tree
+                    |> Array.length
+                    |> Expect.equal 3
+
+        , test "childA has grandchild as descendant" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.descendants s.childAId s.tree
+                    |> Expect.equal (Array.singleton s.grandchildId)
+
+        , test "leaf has no descendants" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.descendants s.grandchildId s.tree
+                    |> Expect.equal []
+
+        , test "nonexistent node has no descendants" <|
+            \{} ->
+                Tree.descendants 999 Tree.empty
+                    |> Expect.equal []
+        ]
+
+
+
+-- depthFirst
+
+
+depthFirstTests : Test
+depthFirstTests =
+    describe "depthFirst"
+        [ test "visits nodes in pre-order" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    visited =
+                        Tree.depthFirst s.rootId s.tree
+                            |> Array.map .id
+                in
+                visited
+                    |> Expect.equal
+                        [ s.rootId, s.childAId, s.grandchildId, s.childBId ]
+
+        , test "assigns correct depths" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    depths =
+                        Tree.depthFirst s.rootId s.tree
+                            |> Array.map .depth
+                in
+                depths
+                    |> Expect.equal [ 0, 1, 2, 1 ]
+
+        , test "carries correct values" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    values =
+                        Tree.depthFirst s.rootId s.tree
+                            |> Array.map .value
+                in
+                values
+                    |> Expect.equal [ "root", "childA", "grandchild", "childB" ]
+
+        , test "can start from a mid-tree node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    visited =
+                        Tree.depthFirst s.childAId s.tree
+                in
+                visited
+                    |> Array.map .id
+                    |> Expect.equal [ s.childAId, s.grandchildId ]
+
+        , test "mid-tree start has depth 0 at start node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    visited =
+                        Tree.depthFirst s.childAId s.tree
+                in
+                visited
+                    |> Array.map .depth
+                    |> Expect.equal [ 0, 1 ]
+
+        , test "nonexistent start returns empty" <|
+            \{} ->
+                Tree.depthFirst 999 Tree.empty
+                    |> Expect.equal []
+        ]
+
+
+
+-- toArray
+
+
+toArrayTests : Test
+toArrayTests =
+    describe "toArray"
+        [ test "returns all nodes as records" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.toArray s.tree
+                    |> Array.length
+                    |> Expect.equal 4
+
+        , test "empty tree returns empty array" <|
+            \{} ->
+                Tree.toArray Tree.empty
+                    |> Expect.equal []
+        ]
+
+
+
+-- ids
+
+
+idsTests : Test
+idsTests =
+    describe "ids"
+        [ test "returns all ids" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.ids s.tree
+                    |> Array.length
+                    |> Expect.equal 4
+
+        , test "empty tree has no ids" <|
+            \{} ->
+                Tree.ids Tree.empty
+                    |> Expect.equal []
+        ]
+
+
+
+-- member
+
+
+memberTests : Test
+memberTests =
+    describe "member"
+        [ test "returns True for existing node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.member s.rootId s.tree
+                    |> Expect.equal True
+
+        , test "returns False for nonexistent node" <|
+            \{} ->
+                Tree.member 999 Tree.empty
+                    |> Expect.equal False
+        ]
+
+
+
+-- nodeCount
+
+
+nodeCountTests : Test
+nodeCountTests =
+    describe "nodeCount"
+        [ test "empty tree has 0 nodes" <|
+            \{} ->
+                Tree.nodeCount Tree.empty
+                    |> Expect.equal 0
+
+        , test "counts all inserted nodes" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.nodeCount s.tree
+                    |> Expect.equal 4
+
+        , test "count decreases after remove" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.remove s.childBId s.tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 3
+        ]

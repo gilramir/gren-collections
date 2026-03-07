@@ -1,0 +1,458 @@
+module SingleRootTreeTest exposing (suite)
+
+import Test exposing (Test, describe, test)
+import Expect
+
+import Tree.SingleRootTree as SRT
+
+
+-- Helper: build a tree with structure:
+--     root(0) -> childA(1)
+--             -> childB(2)
+sampleTree : { childAId : Int, childBId : Int, tree : SRT.SingleRootTree String }
+sampleTree =
+    let
+        tree0 =
+            SRT.new "root"
+
+        r1 =
+            SRT.insert "childA" tree0
+
+        r2 =
+            SRT.insert "childB" r1.tree
+
+        tree =
+            r2.tree
+                |> SRT.appendRootChild r1.id
+                |> SRT.appendRootChild r2.id
+    in
+    { childAId = r1.id
+    , childBId = r2.id
+    , tree = tree
+    }
+
+
+suite : Test
+suite =
+    describe "SingleRootTree"
+        [ newTests
+        , getRootTests
+        , getRootIdTests
+        , appendRootChildTests
+        , appendRootChildrenTests
+        , setRootChildrenTests
+        , removeGuardTests
+        , removeRecursiveGuardTests
+        , insertTests
+        ]
+
+
+
+-- new
+
+
+newTests : Test
+newTests =
+    describe "new"
+        [ test "creates a tree with one node" <|
+            \{} ->
+                SRT.new "root"
+                    |> SRT.nodeCount
+                    |> Expect.equal 1
+
+        , test "the root value is accessible" <|
+            \{} ->
+                SRT.new "hello"
+                    |> SRT.getRoot
+                    |> Expect.equal (Just "hello")
+
+        , test "the root has no children" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+
+                    rootId =
+                        SRT.getRootId tree
+                in
+                SRT.children rootId tree
+                    |> Expect.equal []
+
+        , test "the root is the only root" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+                in
+                SRT.roots tree
+                    |> Expect.equal [ SRT.getRootId tree ]
+        ]
+
+
+
+-- getRoot
+
+
+getRootTests : Test
+getRootTests =
+    describe "getRoot"
+        [ test "returns the root value" <|
+            \{} ->
+                SRT.new "myRoot"
+                    |> SRT.getRoot
+                    |> Expect.equal (Just "myRoot")
+
+        , test "reflects updates to the root node" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "hello"
+
+                    rootId =
+                        SRT.getRootId tree
+
+                    updated =
+                        SRT.updateNode rootId String.toUpper tree
+                in
+                SRT.getRoot updated
+                    |> Expect.equal (Just "HELLO")
+        ]
+
+
+
+-- getRootId
+
+
+getRootIdTests : Test
+getRootIdTests =
+    describe "getRootId"
+        [ test "returns the id assigned at creation" <|
+            \{} ->
+                SRT.new "root"
+                    |> SRT.getRootId
+                    |> Expect.equal 0
+
+        , test "root id remains stable after inserts" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+
+                    rootId =
+                        SRT.getRootId tree
+
+                    r1 =
+                        SRT.insert "child" tree
+                in
+                SRT.getRootId r1.tree
+                    |> Expect.equal rootId
+        ]
+
+
+
+-- appendRootChild
+
+
+appendRootChildTests : Test
+appendRootChildTests =
+    describe "appendRootChild"
+        [ test "adds a child to the root" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+
+                    r1 =
+                        SRT.insert "child" tree
+
+                    updated =
+                        SRT.appendRootChild r1.id r1.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal [ r1.id ]
+
+        , test "appends to existing root children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    r3 =
+                        SRT.insert "childC" s.tree
+
+                    updated =
+                        SRT.appendRootChild r3.id r3.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal [ s.childAId, s.childBId, r3.id ]
+        ]
+
+
+
+-- appendRootChildren
+
+
+appendRootChildrenTests : Test
+appendRootChildrenTests =
+    describe "appendRootChildren"
+        [ test "appends multiple children to the root at once" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+
+                    r1 =
+                        SRT.insert "a" tree
+
+                    r2 =
+                        SRT.insert "b" r1.tree
+
+                    r3 =
+                        SRT.insert "c" r2.tree
+
+                    updated =
+                        SRT.appendRootChildren [ r1.id, r2.id, r3.id ] r3.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal [ r1.id, r2.id, r3.id ]
+
+        , test "appends to existing root children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    r3 =
+                        SRT.insert "c" s.tree
+
+                    r4 =
+                        SRT.insert "d" r3.tree
+
+                    updated =
+                        SRT.appendRootChildren [ r3.id, r4.id ] r4.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal [ s.childAId, s.childBId, r3.id, r4.id ]
+
+        , test "appending empty array is a no-op" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    updated =
+                        SRT.appendRootChildren [] s.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal [ s.childAId, s.childBId ]
+        ]
+
+
+
+-- setRootChildren
+
+
+setRootChildrenTests : Test
+setRootChildrenTests =
+    describe "setRootChildren"
+        [ test "replaces the root's children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    updated =
+                        SRT.setRootChildren [ s.childBId ] s.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal [ s.childBId ]
+
+        , test "can set root children to empty" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    updated =
+                        SRT.setRootChildren [] s.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal []
+
+        , test "can reorder root children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    updated =
+                        SRT.setRootChildren [ s.childBId, s.childAId ] s.tree
+
+                    rootId =
+                        SRT.getRootId updated
+                in
+                SRT.children rootId updated
+                    |> Expect.equal [ s.childBId, s.childAId ]
+        ]
+
+
+
+-- remove (root guard)
+
+
+removeGuardTests : Test
+removeGuardTests =
+    describe "remove (root guard)"
+        [ test "cannot remove the root node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    rootId =
+                        SRT.getRootId s.tree
+                in
+                SRT.remove rootId s.tree
+                    |> SRT.member rootId
+                    |> Expect.equal True
+
+        , test "node count unchanged when removing root" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    rootId =
+                        SRT.getRootId s.tree
+
+                    countBefore =
+                        SRT.nodeCount s.tree
+                in
+                SRT.remove rootId s.tree
+                    |> SRT.nodeCount
+                    |> Expect.equal countBefore
+
+        , test "can still remove non-root nodes" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                SRT.remove s.childBId s.tree
+                    |> SRT.member s.childBId
+                    |> Expect.equal False
+        ]
+
+
+
+-- removeRecursive (root guard)
+
+
+removeRecursiveGuardTests : Test
+removeRecursiveGuardTests =
+    describe "removeRecursive (root guard)"
+        [ test "cannot recursively remove the root node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    rootId =
+                        SRT.getRootId s.tree
+                in
+                SRT.removeRecursive rootId s.tree
+                    |> SRT.member rootId
+                    |> Expect.equal True
+
+        , test "all nodes survive when removing root recursively" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    rootId =
+                        SRT.getRootId s.tree
+
+                    countBefore =
+                        SRT.nodeCount s.tree
+                in
+                SRT.removeRecursive rootId s.tree
+                    |> SRT.nodeCount
+                    |> Expect.equal countBefore
+
+        , test "can still recursively remove non-root subtrees" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                SRT.removeRecursive s.childAId s.tree
+                    |> SRT.member s.childAId
+                    |> Expect.equal False
+        ]
+
+
+
+-- insert
+
+
+insertTests : Test
+insertTests =
+    describe "insert"
+        [ test "returns a new id" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+
+                    r1 =
+                        SRT.insert "child" tree
+                in
+                r1.id
+                    |> Expect.equal 1
+
+        , test "increases node count" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+
+                    r1 =
+                        SRT.insert "child" tree
+                in
+                SRT.nodeCount r1.tree
+                    |> Expect.equal 2
+
+        , test "inserted node is retrievable" <|
+            \{} ->
+                let
+                    tree =
+                        SRT.new "root"
+
+                    r1 =
+                        SRT.insert "child" tree
+                in
+                SRT.getNode r1.id r1.tree
+                    |> Expect.equal (Just "child")
+        ]
