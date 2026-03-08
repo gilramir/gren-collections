@@ -61,6 +61,7 @@ suite =
         , idsTests
         , memberTests
         , nodeCountTests
+        , replaceNodeTests
         ]
 
 
@@ -871,4 +872,50 @@ nodeCountTests =
                 Tree.remove s.childBId s.tree
                     |> Tree.nodeCount
                     |> Expect.equal 3
+        ]
+
+-- replaceNode
+
+replaceNodeTests : Test
+replaceNodeTests =
+    describe "replaceNode"
+        [ test "replaces the node value" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.replaceNode s.rootId "newRoot" s.tree
+                    |> Tree.getNode s.rootId
+                    |> Expect.equal (Just "newRoot")
+
+        , test "preserves children" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.replaceNode s.rootId "newRoot" s.tree
+                    |> Tree.children s.rootId
+                    |> Expect.equal [ s.childAId, s.childBId ]
+
+        , test "does not affect other nodes" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.replaceNode s.rootId "newRoot" s.tree
+                    |> Tree.getNode s.childAId
+                    |> Expect.equal (Just "childA")
+
+        , test "no-op when node does not exist" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.replaceNode 999 "ghost" s.tree
+                    |> Tree.nodeCount
+                    |> Expect.equal 4
         ]

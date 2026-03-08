@@ -21,6 +21,7 @@ module Tree exposing
     , member
     , nodeCount
     , prettyPrint
+    , replaceNode
     )
 
 
@@ -520,3 +521,24 @@ prettyPrint toString tree =
                 prefix ++ label ++ "\n" ++ childrenStr
     in
     String.join "\n" (Array.map (printNode 0) rootIds)
+
+
+-- Replace a node's value entirely, preserving its children.
+--
+--     -- Given node 0 has value "hello":
+--     tree2 = Tree.replaceNode 0 "goodbye" tree
+--     Tree.getNode 0 tree2 == Just "goodbye"
+--     Tree.children 0 tree2 == Tree.children 0 tree
+--
+replaceNode : Int -> node -> Tree node -> Tree node
+replaceNode id value (Tree internals) =
+    let
+        updateEntry maybeEntry =
+            when maybeEntry is
+                Nothing ->
+                    Nothing
+
+                Just entry ->
+                    Just { entry | value = value }
+    in
+    Tree { internals | nodes = Dict.update id updateEntry internals.nodes }

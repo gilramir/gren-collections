@@ -27,6 +27,7 @@ module Tree.SingleRootTree exposing
     , appendRootChild
     , appendRootChildren
     , setRootChildren
+    , replaceNode
     )
 
 import Array exposing (Array)
@@ -329,3 +330,11 @@ setRootChildren newChildren (SingleRootTree internals) =
 getRootChildren : SingleRootTree node -> Array Int
 getRootChildren (SingleRootTree internals) =
     Tree.children internals.rootId internals.tree
+
+-- Replace a node's value entirely, preserving its children.
+--
+--     tree2 = SRT.replaceNode 0 "goodbye" tree
+--
+replaceNode : Int -> node -> SingleRootTree node -> SingleRootTree node
+replaceNode id value (SingleRootTree internals) =
+    SingleRootTree { internals | tree = Tree.replaceNode id value internals.tree }
