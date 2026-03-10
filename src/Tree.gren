@@ -22,6 +22,7 @@ module Tree exposing
     , nodeCount
     , prettyPrint
     , replaceNode
+    , childrenWithNodes
     )
 
 
@@ -542,3 +543,23 @@ replaceNode id value (Tree internals) =
                     Just { entry | value = value }
     in
     Tree { internals | nodes = Dict.update id updateEntry internals.nodes }
+
+-- Get the children of a node, with both id and value for each child.
+-- Returns an empty array if the node does not exist.
+--
+--     -- Given node 0 has children [1, 2]:
+--     Tree.childrenWithNodes 0 tree
+--         == [ { id = 1, node = "childA" }, { id = 2, node = "childB" } ]
+--
+childrenWithNodes : Int -> Tree node -> Array { id : Int, node : node }
+childrenWithNodes id tree =
+    children id tree
+        |> Array.mapAndKeepJust
+            (\childId ->
+                when getNode childId tree is
+                    Nothing ->
+                        Nothing
+
+                    Just value ->
+                        Just { id = childId, node = value }
+            )

@@ -28,6 +28,7 @@ module Tree.SingleRootTree exposing
     , appendRootChildren
     , setRootChildren
     , replaceNode
+    , getRootChildrenWithNodes
     )
 
 import Array exposing (Array)
@@ -338,3 +339,12 @@ getRootChildren (SingleRootTree internals) =
 replaceNode : Int -> node -> SingleRootTree node -> SingleRootTree node
 replaceNode id value (SingleRootTree internals) =
     SingleRootTree { internals | tree = Tree.replaceNode id value internals.tree }
+
+-- Get the root's children with both id and value for each child.
+--
+--     SRT.getRootChildrenWithNodes tree
+--         == [ { id = 1, node = "childA" }, { id = 2, node = "childB" } ]
+--
+getRootChildrenWithNodes : SingleRootTree node -> Array { id : Int, node : node }
+getRootChildrenWithNodes (SingleRootTree internals) =
+    Tree.childrenWithNodes internals.rootId internals.tree

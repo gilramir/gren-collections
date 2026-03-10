@@ -62,6 +62,7 @@ suite =
         , memberTests
         , nodeCountTests
         , replaceNodeTests
+        , childrenWithNodesTests
         ]
 
 
@@ -918,4 +919,57 @@ replaceNodeTests =
                 Tree.replaceNode 999 "ghost" s.tree
                     |> Tree.nodeCount
                     |> Expect.equal 4
+        ]
+
+childrenWithNodesTests : Test
+childrenWithNodesTests =
+    describe "childrenWithNodes"
+        [ test "returns id and value for each child" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.childrenWithNodes s.rootId s.tree
+                    |> Expect.equal
+                        [ { id = s.childAId, node = "childA" }
+                        , { id = s.childBId, node = "childB" }
+                        ]
+
+        , test "returns empty for leaf node" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.childrenWithNodes s.grandchildId s.tree
+                    |> Expect.equal []
+
+        , test "returns empty for nonexistent id" <|
+            \{} ->
+                Tree.childrenWithNodes 999 Tree.empty
+                    |> Expect.equal []
+
+        , test "preserves child order" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+
+                    ids =
+                        Tree.childrenWithNodes s.rootId s.tree
+                            |> Array.map .id
+                in
+                ids
+                    |> Expect.equal [ s.childAId, s.childBId ]
+
+        , test "works for mid-tree nodes" <|
+            \{} ->
+                let
+                    s =
+                        sampleTree
+                in
+                Tree.childrenWithNodes s.childAId s.tree
+                    |> Expect.equal
+                        [ { id = s.grandchildId, node = "grandchild" } ]
         ]
