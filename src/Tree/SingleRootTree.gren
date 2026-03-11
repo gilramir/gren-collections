@@ -21,7 +21,7 @@ module Tree.SingleRootTree exposing
     , depthFirst
     , toArray
     , ids
-    , member
+    , isMember
     , nodeCount
     , prettyPrint
     , getRoot
@@ -85,7 +85,7 @@ point and you want a more convenient API.
 @docs depthFirst
 @docs toArray
 @docs ids
-@docs member
+@docs isMember
 @docs nodeCount
 @docs prettyPrint
 -}
@@ -362,12 +362,12 @@ ids (SingleRootTree internals) =
 {-|
 Check whether a node id exists in the tree.
 
-    SingleRootTree.member 0 tree == True
+    SingleRootTree.isMember 0 tree == True
 
 -}
-member : Int -> SingleRootTree node -> Bool
-member id (SingleRootTree internals) =
-    Tree.member id internals.tree
+isMember : Int -> SingleRootTree node -> Bool
+isMember id (SingleRootTree internals) =
+    Tree.isMember id internals.tree
 
 
 {-|

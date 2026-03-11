@@ -338,7 +338,7 @@ removeGuardTests =
                         SRT.getRootId s.tree
                 in
                 SRT.remove rootId s.tree
-                    |> SRT.member rootId
+                    |> SRT.isMember rootId
                     |> Expect.equal True
 
         , test "node count unchanged when removing root" <|
@@ -364,7 +364,7 @@ removeGuardTests =
                         sampleTree
                 in
                 SRT.remove s.childBId s.tree
-                    |> SRT.member s.childBId
+                    |> SRT.isMember s.childBId
                     |> Expect.equal False
         ]
 
@@ -386,7 +386,7 @@ removeRecursiveGuardTests =
                         SRT.getRootId s.tree
                 in
                 SRT.removeRecursive rootId s.tree
-                    |> SRT.member rootId
+                    |> SRT.isMember rootId
                     |> Expect.equal True
 
         , test "all nodes survive when removing root recursively" <|
@@ -412,7 +412,7 @@ removeRecursiveGuardTests =
                         sampleTree
                 in
                 SRT.removeRecursive s.childAId s.tree
-                    |> SRT.member s.childAId
+                    |> SRT.isMember s.childAId
                     |> Expect.equal False
         ]
 

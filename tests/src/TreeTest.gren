@@ -64,7 +64,7 @@ suite =
         , depthFirstTests
         , toArrayTests
         , idsTests
-        , memberTests
+        , isMemberTests
         , nodeCountTests
         , replaceNodeTests
         ]
@@ -152,7 +152,7 @@ removeTests =
                         sampleTree
                 in
                 Tree.remove s.childBId s.tree
-                    |> Tree.member s.childBId
+                    |> Tree.isMember s.childBId
                     |> Expect.equal False
 
         , test "decrements node count" <|
@@ -182,7 +182,7 @@ removeTests =
                         sampleTree
                 in
                 Tree.remove s.childAId s.tree
-                    |> Tree.member s.grandchildId
+                    |> Tree.isMember s.grandchildId
                     |> Expect.equal True
 
         , test "removing nonexistent id is a no-op" <|
@@ -211,7 +211,7 @@ removeRecursiveTests =
                         sampleTree
                 in
                 Tree.removeRecursive s.childAId s.tree
-                    |> Tree.member s.childAId
+                    |> Tree.isMember s.childAId
                     |> Expect.equal False
 
         , test "removes all descendants" <|
@@ -221,7 +221,7 @@ removeRecursiveTests =
                         sampleTree
                 in
                 Tree.removeRecursive s.childAId s.tree
-                    |> Tree.member s.grandchildId
+                    |> Tree.isMember s.grandchildId
                     |> Expect.equal False
 
         , test "scrubs removed id from parent children" <|
@@ -241,7 +241,7 @@ removeRecursiveTests =
                         sampleTree
                 in
                 Tree.removeRecursive s.childAId s.tree
-                    |> Tree.member s.childBId
+                    |> Tree.isMember s.childBId
                     |> Expect.equal True
 
         , test "correct node count after recursive removal" <|
@@ -825,24 +825,24 @@ idsTests =
 
 
 
--- member
+-- isMember
 
 
-memberTests : Test
-memberTests =
-    describe "member"
+isMemberTests : Test
+isMemberTests =
+    describe "isMember"
         [ test "returns True for existing node" <|
             \{} ->
                 let
                     s =
                         sampleTree
                 in
-                Tree.member s.rootId s.tree
+                Tree.isMember s.rootId s.tree
                     |> Expect.equal True
 
         , test "returns False for nonexistent node" <|
             \{} ->
-                Tree.member 999 Tree.empty
+                Tree.isMember 999 Tree.empty
                     |> Expect.equal False
         ]
 

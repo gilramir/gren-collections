@@ -20,7 +20,7 @@ module Tree exposing
     , depthFirst
     , toArray
     , ids
-    , member
+    , isMember
     , nodeCount
     , prettyPrint
     , replaceNode
@@ -64,7 +64,7 @@ node in the tree.
 @docs depthFirst
 @docs toArray
 @docs ids
-@docs member
+@docs isMember
 @docs nodeCount
 @docs prettyPrint
 -}
@@ -578,12 +578,12 @@ ids (Tree internals) =
 Check whether a node id exists in the tree.
 
     result = Tree.insert "hi" Tree.empty
-    Tree.member 0 result.tree == True
-    Tree.member 5 result.tree == False
+    Tree.isMember 0 result.tree == True
+    Tree.isMember 5 result.tree == False
 
 -}
-member : Int -> Tree node -> Bool
-member id (Tree internals) =
+isMember : Int -> Tree node -> Bool
+isMember id (Tree internals) =
     Dict.member id internals.nodes
 
 
