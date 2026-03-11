@@ -7,6 +7,7 @@ module Tree.SingleRootTree exposing
     , get
     , getNode
     , children
+    , childrenNodes
     , childrenWithNodes
     , parent
     , appendChild
@@ -130,6 +131,13 @@ children : Int -> SingleRootTree node -> Array Int
 children id (SingleRootTree internals) =
     Tree.children id internals.tree
 
+-- Get the values of a node's children, without ids.
+--
+--     SRT.childrenNodes 0 tree == ["childA", "childB"]
+--
+childrenNodes : Int -> SingleRootTree node -> Array node
+childrenNodes id (SingleRootTree internals) =
+    Tree.childrenNodes id internals.tree
 
 -- Get the children of a node, with both id and value for each child.
 -- Returns an empty array if the node does not exist.
