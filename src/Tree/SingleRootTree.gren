@@ -13,6 +13,7 @@ module Tree.SingleRootTree exposing
     , appendChild
     , setChildren
     , updateNode
+    , replaceNode
     , map
     , foldl
     , roots
@@ -29,14 +30,74 @@ module Tree.SingleRootTree exposing
     , appendRootChild
     , appendRootChildren
     , setRootChildren
-    , replaceNode
     , getRootChildrenWithNodes
     )
+
+{-|
+
+Tree.SingleRootTree
+
+`SingleRootTree node` is a thin wrapper around `Tree` that helps
+when you have one root node, and want to be able to reference the root without
+having to record the node ID yourself. You create it with a root node,
+and the root can never be removed. It exposes the same functionality as
+`Tree`, plus convenience functions for directly operating on the root node,
+without having to know its ID.
+
+You can still create multiple roots, since a root is simply a node that is not
+a child of another node. However, this code tracks one very special root node
+for you.
+
+Use `Tree` when you need a general-purpose forest (zero or more
+roots). Use `SingleRootTree` when your data naturally has a single entry
+point and you want a more convenient API.
+
+@docs SingleRootTree
+@docs new
+
+## Functions for the root-node
+@docs getRoot
+@docs getRootChildren
+@docs getRootId
+@docs appendRootChild
+@docs appendRootChildren
+@docs setRootChildren
+@docs getRootChildrenWithNodes
+
+## Wrappers for Tree functions
+@docs insert
+@docs remove
+@docs removeRecursive
+@docs get
+@docs getNode
+@docs children
+@docs childrenNodes
+@docs childrenWithNodes
+@docs parent
+@docs appendChild
+@docs setChildren
+@docs updateNode
+@docs replaceNode
+@docs map
+@docs foldl
+@docs roots
+@docs descendants
+@docs depthFirst
+@docs toArray
+@docs ids
+@docs member
+@docs nodeCount
+@docs prettyPrint
+-}
 
 import Array exposing (Array)
 import Tree exposing (Tree)
 
 
+{-|
+The SingleRootTree manages a Tree nd keeps track of
+the ID of the single root node.
+-}
 type SingleRootTree node
     = SingleRootTree
         { rootId : Int
@@ -44,11 +105,13 @@ type SingleRootTree node
         }
 
 
--- Create a new tree with a single root node.
---
---     tree = SingleRootTree.new "root"
---     SingleRootTree.nodeCount tree == 1
---
+{-|
+Create a new tree with a single root node.
+
+    tree = SingleRootTree.new "root"
+    SingleRootTree.nodeCount tree == 1
+
+-}
 new : node -> SingleRootTree node
 new rootNode =
     let
@@ -62,12 +125,14 @@ new rootNode =
         }
 
 
--- Insert a node into the tree. Returns the auto-assigned id
--- and the updated tree.
---
---     result = SingleRootTree.insert "child" tree
---     -- result == { id = 1, tree = ... }
---
+{-|
+Insert a node into the tree. Returns the auto-assigned id
+and the updated tree.
+
+    result = SingleRootTree.insert "child" tree
+    -- result == { id = 1, tree = ... }
+
+-}
 insert : node -> SingleRootTree node -> { id : Int, tree : SingleRootTree node }
 insert value (SingleRootTree internals) =
     let
@@ -79,10 +144,12 @@ insert value (SingleRootTree internals) =
     }
 
 
--- Remove a single node by id. Cannot remove the root node.
---
---     trimmed = SingleRootTree.remove 2 tree
---
+{-|
+Remove a single node by id. Cannot remove the root node.
+
+    trimmed = SingleRootTree.remove 2 tree
+
+-}
 remove : Int -> SingleRootTree node -> SingleRootTree node
 remove id (SingleRootTree internals) =
     if id == internals.rootId then
@@ -91,11 +158,13 @@ remove id (SingleRootTree internals) =
         SingleRootTree { internals | tree = Tree.remove id internals.tree }
 
 
--- Remove a node and all of its descendants recursively.
--- Cannot remove the root node.
---
---     trimmed = SingleRootTree.removeRecursive 1 tree
---
+{-|
+Remove a node and all of its descendants recursively.
+Cannot remove the root node.
+
+    trimmed = SingleRootTree.removeRecursive 1 tree
+
+-}
 removeRecursive : Int -> SingleRootTree node -> SingleRootTree node
 removeRecursive id (SingleRootTree internals) =
     if id == internals.rootId then
@@ -104,92 +173,112 @@ removeRecursive id (SingleRootTree internals) =
         SingleRootTree { internals | tree = Tree.removeRecursive id internals.tree }
 
 
--- Get the full entry for a node: its value and children ids.
---
---     SingleRootTree.get 0 tree
---         == Just { value = "root", children = [1, 2] }
---
+{-|
+Get the full entry for a node: its value and children ids.
+
+    SingleRootTree.get 0 tree
+        == Just { value = "root", children = [1, 2] }
+
+-}
 get : Int -> SingleRootTree node -> Maybe { value : node, children : Array Int }
 get id (SingleRootTree internals) =
     Tree.get id internals.tree
 
 
--- Get just the value of a node, ignoring its children.
---
---     SingleRootTree.getNode 0 tree == Just "root"
---
+{-|
+Get just the value of a node, ignoring its children.
+
+    SingleRootTree.getNode 0 tree == Just "root"
+
+-}
 getNode : Int -> SingleRootTree node -> Maybe node
 getNode id (SingleRootTree internals) =
     Tree.getNode id internals.tree
 
 
--- Get the children ids of a node.
---
---     SingleRootTree.children 0 tree == [1, 2]
---
+{-|
+Get the children ids of a node.
+
+    SingleRootTree.children 0 tree == [1, 2]
+
+-}
 children : Int -> SingleRootTree node -> Array Int
 children id (SingleRootTree internals) =
     Tree.children id internals.tree
 
--- Get the values of a node's children, without ids.
---
---     SRT.childrenNodes 0 tree == ["childA", "childB"]
---
+{-|
+Get the values of a node's children, without ids.
+
+    SingleRootTree.childrenNodes 0 tree == ["childA", "childB"]
+
+-}
 childrenNodes : Int -> SingleRootTree node -> Array node
 childrenNodes id (SingleRootTree internals) =
     Tree.childrenNodes id internals.tree
 
--- Get the children of a node, with both id and value for each child.
--- Returns an empty array if the node does not exist.
---
---     -- Given node 0 has children [1, 2]:
---     SingleRootTree.childrenWithNodes 0 tree
---         == [ { id = 1, node = "childA" }, { id = 2, node = "childB" } ]
---
+{-|
+Get the children of a node, with both id and value for each child.
+Returns an empty array if the node does not exist.
+
+    -- Given node 0 has children [1, 2]:
+    SingleRootTree.childrenWithNodes 0 tree
+        == [ { id = 1, node = "childA" }, { id = 2, node = "childB" } ]
+
+-}
 childrenWithNodes : Int -> SingleRootTree node -> Array { id : Int, node : node }
 childrenWithNodes id (SingleRootTree internals) =
     Tree.childrenWithNodes id internals.tree
 
--- Find the parent id of a node.
---
---     SingleRootTree.parent 1 tree == Just 0
---
+{-|
+Find the parent id of a node.
+
+    SingleRootTree.parent 1 tree == Just 0
+
+-}
 parent : Int -> SingleRootTree node -> Maybe Int
 parent id (SingleRootTree internals) =
     Tree.parent id internals.tree
 
 
--- Append a child id to a parent's children array.
---
---     tree2 = SingleRootTree.appendChild 0 1 tree
---
+{-|
+Append a child id to a parent's children array.
+
+    tree2 = SingleRootTree.appendChild 0 1 tree
+
+-}
 appendChild : Int -> Int -> SingleRootTree node -> SingleRootTree node
 appendChild parentId childId (SingleRootTree internals) =
     SingleRootTree { internals | tree = Tree.appendChild parentId childId internals.tree }
 
 
--- Replace a node's entire children array.
---
---     tree2 = SingleRootTree.setChildren 0 [1, 2] tree
---
+{-|
+Replace a node's entire children array.
+
+    tree2 = SingleRootTree.setChildren 0 [1, 2] tree
+
+-}
 setChildren : Int -> Array Int -> SingleRootTree node -> SingleRootTree node
 setChildren id newChildren (SingleRootTree internals) =
     SingleRootTree { internals | tree = Tree.setChildren id newChildren internals.tree }
 
 
--- Update a node's value by applying a function to it.
---
---     tree2 = SingleRootTree.updateNode 0 String.toUpper tree
---
+{-|
+Update a node's value by applying a function to it.
+
+    tree2 = SingleRootTree.updateNode 0 String.toUpper tree
+
+-}
 updateNode : Int -> (node -> node) -> SingleRootTree node -> SingleRootTree node
 updateNode id fn (SingleRootTree internals) =
     SingleRootTree { internals | tree = Tree.updateNode id fn internals.tree }
 
 
--- Transform every node value in the tree.
---
---     mapped = SingleRootTree.map String.toUpper tree
---
+{-|
+Transform every node value in the tree.
+
+    mapped = SingleRootTree.map String.toUpper tree
+
+-}
 map : (node -> mappedNode) -> SingleRootTree node -> SingleRootTree mappedNode
 map fn (SingleRootTree internals) =
     SingleRootTree
@@ -198,129 +287,156 @@ map fn (SingleRootTree internals) =
         }
 
 
--- Fold over every node in the tree.
---
---     values =
---         SingleRootTree.foldl
---             (\id value childIds acc -> Array.pushLast value acc)
---             Array.empty
---             tree
---
+{-|
+Fold over every node in the tree.
+
+    values =
+        SingleRootTree.foldl
+            (\id value childIds acc -> Array.pushLast value acc)
+            Array.empty
+            tree
+
+-}
 foldl : (Int -> node -> Array Int -> acc -> acc) -> acc -> SingleRootTree node -> acc
 foldl fn init (SingleRootTree internals) =
     Tree.foldl fn init internals.tree
 
 
--- Get the ids of all root nodes.
---
---     SingleRootTree.roots tree == [0]
---
+{-|
+Get the ids of all root nodes.
+
+    SingleRootTree.roots tree == [0]
+
+-}
 roots : SingleRootTree node -> Array Int
 roots (SingleRootTree internals) =
     Tree.roots internals.tree
 
 
--- Get all descendant ids of a node, recursively.
---
---     SingleRootTree.descendants 0 tree == [1, 2, 3]
---
+{-|
+Get all descendant ids of a node, recursively.
+
+    SingleRootTree.descendants 0 tree == [1, 2, 3]
+
+-}
 descendants : Int -> SingleRootTree node -> Array Int
 descendants id (SingleRootTree internals) =
     Tree.descendants id internals.tree
 
 
--- Depth-first traversal starting from a given node.
---
---     SingleRootTree.depthFirst 0 tree
---         == [ { id = 0, value = "root", depth = 0 }, ... ]
---
+{-|
+Depth-first traversal starting from a given node.
+
+    SingleRootTree.depthFirst 0 tree
+        == [ { id = 0, value = "root", depth = 0 }, ... ]
+
+-}
 depthFirst : Int -> SingleRootTree node -> Array { id : Int, value : node, depth : Int }
 depthFirst startId (SingleRootTree internals) =
     Tree.depthFirst startId internals.tree
 
 
--- Flatten the entire tree into an array of records.
---
---     SingleRootTree.toArray tree
---         == [ { id = 0, value = "root", children = [1] }, ... ]
---
+{-|
+Flatten the entire tree into an array of records.
+
+    SingleRootTree.toArray tree
+        == [ { id = 0, value = "root", children = [1] }, ... ]
+
+-}
 toArray : SingleRootTree node -> Array { id : Int, value : node, children : Array Int }
 toArray (SingleRootTree internals) =
     Tree.toArray internals.tree
 
 
--- Get all node ids in the tree.
---
---     SingleRootTree.ids tree == [0, 1, 2]
---
+{-|
+Get all node ids in the tree.
+
+    SingleRootTree.ids tree == [0, 1, 2]
+
+-}
 ids : SingleRootTree node -> Array Int
 ids (SingleRootTree internals) =
     Tree.ids internals.tree
 
 
--- Check whether a node id exists in the tree.
---
---     SingleRootTree.member 0 tree == True
---
+{-|
+Check whether a node id exists in the tree.
+
+    SingleRootTree.member 0 tree == True
+
+-}
 member : Int -> SingleRootTree node -> Bool
 member id (SingleRootTree internals) =
     Tree.member id internals.tree
 
 
--- Get the total number of nodes in the tree.
---
---     SingleRootTree.nodeCount tree == 3
---
+{-|
+Get the total number of nodes in the tree.
+
+    SingleRootTree.nodeCount tree == 3
+
+-}
 nodeCount : SingleRootTree node -> Int
 nodeCount (SingleRootTree internals) =
     Tree.nodeCount internals.tree
 
 
--- Pretty-print the tree for debugging.
---
---     SingleRootTree.prettyPrint identity tree
---     -- "(0) root\n  (1) child"
---
+{-|
+Return a hierarchical representation of the Tree for debugging purposes.
+It needs a helper function to convert a node to a String.
+
+    SingleRootTree.prettyPrint identity tree
+    -- "(0) root\n  (1) child"
+
+-}
 prettyPrint : (node -> String) -> SingleRootTree node -> String
 prettyPrint toString (SingleRootTree internals) =
     Tree.prettyPrint toString internals.tree
 
 
--- Get the root node's value.
---
---     tree = SingleRootTree.new "root"
---     SingleRootTree.getRoot tree == Just "root"
---
+{-|
+Get the root node's value.
+
+    tree = SingleRootTree.new "root"
+    SingleRootTree.getRoot tree == Just "root"
+
+-}
 getRoot : SingleRootTree node -> Maybe node
 getRoot (SingleRootTree internals) =
     Tree.getNode internals.rootId internals.tree
 
 
--- Get the root node's id.
---
---     tree = SingleRootTree.new "root"
---     SingleRootTree.getRootId tree == 0
---
+{-|
+Get the root node's id.
+
+    tree = SingleRootTree.new "root"
+    SingleRootTree.getRootId tree == 0
+
+-}
 getRootId : SingleRootTree node -> Int
 getRootId (SingleRootTree internals) =
     internals.rootId
 
 
--- Append a child id to the root node's children array.
---
---     result = SingleRootTree.insert "child" tree
---     tree2 = SingleRootTree.appendRootChild result.id result.tree
---     SingleRootTree.children (SingleRootTree.getRootId tree2) tree2 == [1]
---
+{-|
+Append a child id to the root node's children array.
+
+    result = SingleRootTree.insert "child" tree
+    tree2 = SingleRootTree.appendRootChild result.id result.tree
+    SingleRootTree.children (SingleRootTree.getRootId tree2) tree2 == [1]
+
+-}
 appendRootChild : Int -> SingleRootTree node -> SingleRootTree node
 appendRootChild childId (SingleRootTree internals) =
     SingleRootTree { internals | tree = Tree.appendChild internals.rootId childId internals.tree }
 
 
--- Append multiple child ids to the root node's children array.
---
---     tree2 = SingleRootTree.appendRootChildren [1, 2, 3] tree
---
+{-|
+Append multiple child ids to the root node's children array.
+
+    tree2 = SingleRootTree.appendRootChildren [1, 2, 3] tree
+
+-}
 appendRootChildren : Array Int -> SingleRootTree node -> SingleRootTree node
 appendRootChildren childIds (SingleRootTree internals) =
     let
@@ -333,38 +449,46 @@ appendRootChildren childIds (SingleRootTree internals) =
     SingleRootTree { internals | tree = newTree }
 
 
--- Replace the root node's entire children array.
---
---     tree2 = SingleRootTree.setRootChildren [2, 3] tree
---     SingleRootTree.children (SingleRootTree.getRootId tree2) tree2 == [2, 3]
---
+{-|
+Replace the root node's entire children array.
+
+    tree2 = SingleRootTree.setRootChildren [2, 3] tree
+    SingleRootTree.children (SingleRootTree.getRootId tree2) tree2 == [2, 3]
+
+-}
 setRootChildren : Array Int -> SingleRootTree node -> SingleRootTree node
 setRootChildren newChildren (SingleRootTree internals) =
     SingleRootTree { internals | tree = Tree.setChildren internals.rootId newChildren internals.tree }
 
--- Get the children ids of the root node.
---
---     tree = SRT.new "root"
---         |> SRT.appendRootChild 1
---     SRT.getRootChildren tree == [1]
---
+{-|
+Get the children ids of the root node.
+
+    tree = SingleRootTree.new "root"
+        |> SingleRootTree.appendRootChild 1
+    SingleRootTree.getRootChildren tree == [1]
+
+-}
 getRootChildren : SingleRootTree node -> Array Int
 getRootChildren (SingleRootTree internals) =
     Tree.children internals.rootId internals.tree
 
--- Replace a node's value entirely, preserving its children.
---
---     tree2 = SRT.replaceNode 0 "goodbye" tree
---
+{-|
+Replace a node's value entirely, preserving its children.
+
+    tree2 = SingleRootTree.replaceNode 0 "goodbye" tree
+
+-}
 replaceNode : Int -> node -> SingleRootTree node -> SingleRootTree node
 replaceNode id value (SingleRootTree internals) =
     SingleRootTree { internals | tree = Tree.replaceNode id value internals.tree }
 
--- Get the root's children with both id and value for each child.
---
---     SRT.getRootChildrenWithNodes tree
---         == [ { id = 1, node = "childA" }, { id = 2, node = "childB" } ]
---
+{-|
+Get the root's children with both id and value for each child.
+
+    SingleRootTree.getRootChildrenWithNodes tree
+        == [ { id = 1, node = "childA" }, { id = 2, node = "childB" } ]
+
+-}
 getRootChildrenWithNodes : SingleRootTree node -> Array { id : Int, node : node }
 getRootChildrenWithNodes (SingleRootTree internals) =
     Tree.childrenWithNodes internals.rootId internals.tree

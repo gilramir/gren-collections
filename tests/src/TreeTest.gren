@@ -6,9 +6,12 @@ import Array
 import Tree
 
 
--- Helper: build a tree with structure:
---     root(0) -> childA(1) -> grandchild(3)
---             -> childB(2)
+{-
+ Helper: build a tree with structure:
+
+     root(0) -> childA(1) -> grandchild(3)
+             -> childB(2)
+-}
 sampleTree : { rootId : Int, childAId : Int, childBId : Int, grandchildId : Int, tree : Tree.Tree String }
 sampleTree =
     let

@@ -6,9 +6,12 @@ import Expect
 import Tree.SingleRootTree as SRT
 
 
--- Helper: build a tree with structure:
---     root(0) -> childA(1)
---             -> childB(2)
+{-
+Helper: build a tree with structure:
+
+     root(0) -> childA(1)
+             -> childB(2)
+-}
 sampleTree : { childAId : Int, childBId : Int, tree : SRT.SingleRootTree String }
 sampleTree =
     let
