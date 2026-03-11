@@ -1,6 +1,6 @@
 # gren-collections
 
-A generic package of collections / data-structures
+A package of data-structures and funtions for generic collections
 for [Gren](https://gren-lang.org/).
 
 ## Tree

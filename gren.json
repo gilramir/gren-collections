@@ -2,7 +2,7 @@
     "type": "package",
     "platform": "common",
     "name": "gilramir/gren-collections",
-    "summary": "Generic data strucures for collections in Gren",
+    "summary": "Generic data structures and functions for collections in Gren",
     "license": "ISC",
     "version": "1.0.0",
     "exposed-modules": [
